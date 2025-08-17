@@ -13,6 +13,26 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class CacheHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(set_cache_headers(request.url.path))
+        return response
+
+def set_cache_headers(path: str) -> Dict[str, str]:
+    env_cache_control = os.environ.get("CACHE_CONTROL")
+    if env_cache_control == 'disable':
+        return {}
+
+    if '/immutable/' in path:
+        return {"Cache-Control": "public, max-age=31536000"}
+
+    if env_cache_control:
+        return {"Cache-Control": env_cache_control}
+
+    return {}
+
+
 def set_security_headers() -> Dict[str, str]:
     """
     Sets security headers based on environment variables.
@@ -38,7 +58,6 @@ def set_security_headers() -> Dict[str, str]:
     """
     options = {}
     header_setters = {
-        "CACHE_CONTROL": set_cache_control,
         "HSTS": set_hsts,
         "PERMISSIONS_POLICY": set_permissions_policy,
         "REFERRER_POLICY": set_referrer,
